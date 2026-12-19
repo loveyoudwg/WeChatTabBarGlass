@@ -3,7 +3,12 @@ name: Build WeChatTabBarGlass
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - '*.dylib'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -17,9 +22,15 @@ jobs:
         run: |
           make clean
           make
-          # 使用 ad-hoc 签名，确保 TrollFools 注入后可正常加载
           codesign --force --sign - --timestamp=none WeChatTabBarGlass.dylib
-          file WeChatTabBarGlass.dylib
+
+      - name: Commit dylib to Code
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f WeChatTabBarGlass.dylib
+          git diff --staged --quiet || git commit -m "Build WeChatTabBarGlass.dylib"
+          git push
 
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
