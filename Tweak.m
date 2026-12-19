@@ -161,7 +161,7 @@
 
 @end
 
-#pragma mark - Hook UITabBar (防死循环，适配微信 8.0.80 / 8.0.81+)
+#pragma mark - Hook UITabBar (修复滑块宽度与错位，适配微信 8.0.80 / 8.0.81+)
 
 static const NSInteger kWCDFloatingBarTag = 0x57434409;
 
@@ -229,24 +229,35 @@ static NSInteger wcd_selectedIndexForTabBar(UITabBar *tabBar) {
         [self sendSubviewToBack:floatingView];
     }
 
-    NSMutableArray<UIView *> *tabButtons = [NSMutableArray array];
+    // 严格分开统计系统按钮与微信自定义按钮，避免重复计数
+    NSInteger itemCount = (NSInteger)self.items.count;
+    NSMutableArray<UIView *> *sysButtons = [NSMutableArray array];
+    NSMutableArray<UIView *> *customButtons = [NSMutableArray array];
     for (UIView *subview in self.subviews) {
         if (subview.tag == kWCDFloatingBarTag || subview.hidden) continue;
         NSString *clsName = NSStringFromClass([subview class]);
-        if ([clsName isEqualToString:@"UITabBarButton"] || [clsName containsString:@"TabBarItemView"]) {
-            [tabButtons addObject:subview];
+        if ([clsName isEqualToString:@"UITabBarButton"]) {
+            [sysButtons addObject:subview];
+        } else if ([clsName containsString:@"TabBarItemView"]) {
+            [customButtons addObject:subview];
         }
     }
 
-    [tabButtons sortUsingComparator:^NSComparisonResult(UIView *v1, UIView *v2) {
-        return [@(CGRectGetMinX(v1.frame)) compare:@(CGRectGetMinX(v2.frame))];
-    }];
+    // 仅当数量与 self.items.count 一致时才重新排布按钮位置
+    NSArray<UIView *> *targetGroup = nil;
+    if ((NSInteger)customButtons.count == itemCount) {
+        targetGroup = customButtons;
+    } else if ((NSInteger)sysButtons.count == itemCount) {
+        targetGroup = sysButtons;
+    }
 
-    NSInteger count = tabButtons.count > 0 ? (NSInteger)tabButtons.count : (NSInteger)self.items.count;
-    if (tabButtons.count > 0) {
-        CGFloat itemWidth = CGRectGetWidth(pillFrame) / (CGFloat)tabButtons.count;
-        for (NSUInteger i = 0; i < tabButtons.count; i++) {
-            UIView *btn = tabButtons[i];
+    if (targetGroup.count > 0) {
+        NSArray<UIView *> *sortedButtons = [targetGroup sortedArrayUsingComparator:^NSComparisonResult(UIView *v1, UIView *v2) {
+            return [@(CGRectGetMinX(v1.frame)) compare:@(CGRectGetMinX(v2.frame))];
+        }];
+        CGFloat itemWidth = CGRectGetWidth(pillFrame) / (CGFloat)itemCount;
+        for (NSUInteger i = 0; i < sortedButtons.count; i++) {
+            UIView *btn = sortedButtons[i];
             CGRect targetBtnFrame = CGRectMake(CGRectGetMinX(pillFrame) + i * itemWidth,
                                                CGRectGetMinY(pillFrame),
                                                itemWidth,
@@ -257,7 +268,10 @@ static NSInteger wcd_selectedIndexForTabBar(UITabBar *tabBar) {
         }
     }
 
-    [floatingView moveIndicatorToIndex:wcd_selectedIndexForTabBar(self) count:count animated:NO];
+    // 滑块始终严格按 self.items.count（4 个）计算宽度与偏移
+    [floatingView moveIndicatorToIndex:wcd_selectedIndexForTabBar(self)
+                                 count:(itemCount > 0 ? itemCount : 4)
+                              animated:NO];
 }
 
 - (void)wcd_setSelectedItem:(UITabBarItem *)selectedItem {
