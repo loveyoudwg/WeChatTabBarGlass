@@ -1,0 +1,28 @@
+name: Build WeChatTabBarGlass
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build dylib
+        run: |
+          make clean
+          make
+          # 使用 ad-hoc 签名，确保 TrollFools 注入后可正常加载
+          codesign --force --sign - --timestamp=none WeChatTabBarGlass.dylib
+          file WeChatTabBarGlass.dylib
+
+      - name: Upload dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeChatTabBarGlass-dylib
+          path: WeChatTabBarGlass.dylib
