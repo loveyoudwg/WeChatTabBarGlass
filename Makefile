@@ -3,7 +3,7 @@ SRC = Tweak.m
 
 CC = xcrun -sdk iphoneos clang
 CFLAGS = -dynamiclib -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 -O2
-FRAMEWORKS = -framework UIKit -framework Foundation -framework QuartzCore
+FRAMEWORKS = -framework UIKit -framework Foundation -framework QuartzCore -framework CoreGraphics
 
 all: $(TARGET_NAME)
 
